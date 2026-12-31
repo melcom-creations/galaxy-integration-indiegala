@@ -86,9 +86,11 @@ IndieGala games must still be downloaded and installed manually. The plugin does
 
 ## 🔒 Authentication and Local Data
 
-The plugin reads only cookies belonging to `indiegala.com` from the temporary browser profile. It never receives or stores your email address, password, or two-factor authentication code. After Galaxy stores the cookies as integration credentials, the browser is closed and the temporary profile is removed. A new browser login is required only when the stored IndieGala session expires, is revoked, is reset, or the integration is disconnected.
+The plugin reads only cookies belonging to `indiegala.com` from the temporary browser profile. It does not read or store your password or two-factor authentication code. Website account responses can include an email field; the plugin does not use, save, or log that field. After Galaxy stores the cookies as integration credentials, the browser is closed and the temporary profile is removed. A new browser login is required only when the stored IndieGala session expires, is revoked, is reset, or the integration is disconnected.
 
 Firefox uses WebDriver BiDi; Chromium-based browsers use their debugging protocol.
+
+Account verification uses the website's confirmed login status, account ID, and username for both saved sessions and browser sign-in. Startup can use the account API if website verification is temporarily unavailable. This lets a valid website session connect even when the account API is failing.
 
 Stored cookies retain their domain, path, security attributes, and expiration so website updates remain effective after a Galaxy restart. Existing saved sessions are upgraded automatically. This does not extend a session that IndieGala has expired or revoked.
 
@@ -101,7 +103,7 @@ Stored cookies retain their domain, path, security attributes, and expiration so
 | Configured IndieGala games folder | `%LOCALAPPDATA%\melcom-creations\GOG Galaxy Integrations\IndieGala\settings.json` | Remains |
 | Temporary login browser profile | `%TEMP%\melcom-indiegala-auth-<browser>-<random>\` | Removed after normal login completion or plugin shutdown |
 
-Clicking **Disconnect** removes the stored IndieGala authentication cookies. It does not delete the plugin database itself, the cached library and local Game-Time data inside it, or `settings.json`. If Galaxy, the plugin, or Windows is terminated before cleanup finishes, a clearly named temporary browser folder can remain under `%TEMP%`; it contains no password or two-factor authentication code and can be removed after all related browser and Galaxy processes are closed.
+Clicking **Disconnect** removes the stored IndieGala authentication cookies. It does not delete the plugin database itself, the cached library and local Game-Time data inside it, or `settings.json`. If Galaxy, the plugin, or Windows is terminated before cleanup finishes, a clearly named temporary browser folder can remain under `%TEMP%` and can be removed after all related browser and Galaxy processes are closed.
 
 For complete local removal, first disconnect the integration and close Galaxy completely. Then remove only the IndieGala database named above, the IndieGala settings directory, and any remaining `%TEMP%\melcom-indiegala-auth-*` directories. Do not remove database or temporary files belonging to other applications.
 
@@ -112,6 +114,8 @@ Restart Galaxy and try one synchronization. If the problem remains, collect a fr
 If IndieGala returns an account or library error, the plugin checks whether the website still considers the saved session logged in. A confirmed expired session requests a new browser login. If the status cannot be verified, the error is reported without assuming that the session has expired. Wait and retry before disconnecting or resetting storage. Security-check errors may require reconnecting manually if retrying does not help.
 
 Temporary account or library failures are retried up to three times, with recovery limited to 25 seconds per operation. If library recovery fails while the session is confirmed valid, the plugin can retain the complete library previously verified for that same account. The log clearly identifies use of the retained library. New games or other library changes appear after a later successful synchronization. A successful fresh import is required once to establish this account-bound fallback; expired or unverified sessions and security blocks still report errors. The diagnostic log identifies invalid fields and HTTP status codes without recording response contents or credentials.
+
+Account verification and the Showcase library service are separate. A successful login does not guarantee that IndieGala can currently return a fresh library. If the library service is unavailable, an existing verified collection can remain available; a first import or new library changes must wait for that service to recover.
 
 ### 🧪 Create a Fresh Diagnostic Log
 

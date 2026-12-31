@@ -23,6 +23,27 @@ def _is_indiegala_domain(domain):
     return domain == 'indiegala.com' or domain.endswith('.indiegala.com')
 
 
+def parse_website_identity(data):
+    if not isinstance(data, dict) or type(data.get('user_is_logged')) is not bool:
+        raise BackendError('IndieGala returned an incomplete session status')
+    if data['user_is_logged'] is False:
+        raise AuthenticationRequired()
+    current_user = data.get('current_user')
+    if not isinstance(current_user, dict):
+        raise BackendError('IndieGala returned incomplete account data')
+    user_id, username = current_user.get('id'), current_user.get('username')
+    for field, value, valid in (
+        ('id', user_id, isinstance(user_id, (str, int)) and not isinstance(user_id, bool) and bool(str(user_id).strip())),
+        ('username', username, isinstance(username, str) and bool(username.strip())),
+    ):
+        if not valid:
+            raise BackendError('IndieGala returned incomplete account data', {
+                'reason': 'invalid_schema', 'path': 'current_user.' + field,
+                'actual': type(value).__name__,
+            })
+    return str(user_id), username
+
+
 class CookieJar(aiohttp.CookieJar):
     # Inspired by https://github.com/TouwaStar/Galaxy_Plugin_Bethesda/blob/master/betty/http_client.py
     def __init__(self):
@@ -246,6 +267,13 @@ class HTTPClient(object):
 
     async def is_session_authenticated(self):
         """Confirm session expiry using the website's explicit login-status flag."""
+        data = await self.get_website_user_data()
+        return data['user_is_logged']
+
+    async def get_website_identity(self):
+        return parse_website_identity(await self.get_website_user_data())
+
+    async def get_website_user_data(self):
         headers = {"User-Agent": WEB_USER_AGENT}
         # The website requires a CSRF cookie/header pair for this read-only POST.
         # Use the same cookie jar as the account request, never another profile.
@@ -272,7 +300,7 @@ class HTTPClient(object):
         status = data.get("user_is_logged") if isinstance(data, dict) else None
         if not isinstance(status, bool):
             raise BackendError("IndieGala returned an incomplete session status")
-        return status
+        return data
 
     def update_cookies(self, cookies):
         try:

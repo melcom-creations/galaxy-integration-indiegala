@@ -18,7 +18,8 @@ from typing import Optional
 import aiohttp
 from aiohttp import web
 
-from http_client import CookieJar
+from http_client import HTTPClient
+from galaxy.api.jsonrpc import ApplicationError
 from local_settings import InstallRootError, normalize_install_root
 
 
@@ -726,37 +727,26 @@ class ExternalBrowserBridge:
         session: aiohttp.ClientSession,
         browser_cookies: list[dict],
     ) -> Optional[BrowserAuthResult]:
-        cookie_jar = CookieJar()
-        cookie_jar.import_browser_cookies(browser_cookies)
-        if not cookie_jar:
-            return None
-
-        timeout = aiohttp.ClientTimeout(total=12)
+        client = HTTPClient(lambda credentials: None)
         try:
-            async with aiohttp.ClientSession(
-                headers={"User-Agent": "galaClient"},
-                cookie_jar=cookie_jar,
-                timeout=timeout,
-            ) as validation_session:
-                async with validation_session.get(USER_INFO_URL) as response:
-                    if response.status != 200:
-                        return None
-                    response_text = await response.text()
-        except (aiohttp.ClientError, asyncio.TimeoutError):
-            return None
-
-        try:
-            user_data = json.loads(response_text)
-            user_id = user_data["_indiegala_user_id"]
-            user_name = user_data["_indiegala_username"]
-        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
-            return None
-
-        return BrowserAuthResult(
-            cookies=cookie_jar.export_credentials(),
-            user_id=str(user_id),
-            user_name=str(user_name),
-        )
+            client.cookieJar.import_browser_cookies(browser_cookies)
+            if not client.cookieJar:
+                return None
+            try:
+                # The website verifies the browser session independently of
+                # the account service used to retrieve the Showcase library.
+                user_id, user_name = await asyncio.wait_for(
+                    client.get_website_identity(), timeout=12,
+                )
+            except (ApplicationError, asyncio.TimeoutError):
+                return None
+            return BrowserAuthResult(
+                cookies=client.cookieJar.export_credentials(),
+                user_id=user_id,
+                user_name=user_name,
+            )
+        finally:
+            await client.close()
 
     async def _close_browser(self) -> None:
         if self._debug_port is not None and self.browser_kind == "firefox":

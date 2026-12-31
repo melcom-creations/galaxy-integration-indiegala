@@ -4,6 +4,19 @@ All notable changes to this plugin will be documented in this file.
 
 ---
 
+## Version 2.0.7-64bit
+
+### Overview for Version 2.0.7-64bit
+
+Version 2.0.7 restores authentication when IndieGala's account API fails while the website session remains valid.
+
+### Fixed in Version 2.0.7-64bit
+
+- **Valid sessions could fail to reconnect:** Account verification now reads the confirmed account ID and username from IndieGala's website session endpoint, with the account API as a fallback if website verification is temporarily unavailable.
+- **Browser login could remain waiting after successful sign-in:** The external-browser handoff now verifies the account through the website endpoint instead of waiting for the failing account API.
+
+---
+
 ## Version 2.0.6-64bit
 
 ### Overview for Version 2.0.6-64bit
@@ -106,7 +119,7 @@ This release adds local installation support and playtime tracking for IndieGala
 
 ---
 
-## Version 2.0.1-64bit (Unreleased)
+## Version 2.0.1-64bit
 
 ### Overview for Version 2.0.1-64bit
 

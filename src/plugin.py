@@ -319,9 +319,23 @@ class IndieGalaPlugin(Plugin):
 
     async def get_user_info(self):
         try:
-            authentication = await self._fetch_account_data("account", _parse_identity_response)
+            async with asyncio.timeout(ACCOUNT_OPERATION_TIMEOUT_SECONDS):
+                try:
+                    user_id, username = await asyncio.wait_for(
+                        self.http_client.get_website_identity(),
+                        timeout=SESSION_CHECK_TIMEOUT_SECONDS,
+                    )
+                    authentication = Authentication(user_id, username)
+                except (BackendError, BackendNotAvailable, BackendTimeout, NetworkError, asyncio.TimeoutError) as error:
+                    logging.warning(
+                        'IndieGala website account verification unavailable; '
+                        'trying the account service: error=%s', type(error).__name__,
+                    )
+                    authentication = await self._fetch_account_data("account", _parse_identity_response)
             self._authenticated_user_id = authentication.user_id
             return authentication
+        except asyncio.TimeoutError as error:
+            raise BackendTimeout('IndieGala account verification timed out; try again later') from error
         except Exception as e:
             write_crash_log("Fehler in get_user_info")
             raise
